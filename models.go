@@ -25,3 +25,10 @@ type Stats struct {
 	OverdueTasks  int            `json:"overdue_tasks"`
 	UpcomingTasks int            `json:"upcoming_tasks"`
 }
+
+type TasksResponse struct {
+	Tasks  []Task `json:"tasks"`
+	Total  int    `json:"total"`
+	Limit  int    `json:"limit"`
+	Offset int    `json:"offset"`
+}

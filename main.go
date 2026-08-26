@@ -1,7 +1,8 @@
 package main
 
 import (
-	"log"
+	"context"
+	"log/slog"
 	"net/http"
 	"os"
 
@@ -10,12 +11,13 @@ import (
 
 func main() {
 	if err := godotenv.Load(); err != nil {
-		log.Println("No .env file found, using environment variables")
+		slog.Info("no .env file found, using environment variables")
 	}
 
-	db, err := ConnectDB()
+	db, err := ConnectDB(context.Background())
 	if err != nil {
-		log.Fatal("Failed to connect to database:", err)
+		slog.Error("failed to connect to database", "error", err)
+		os.Exit(1)
 	}
 	defer db.Close()
 
@@ -25,6 +27,9 @@ func main() {
 	if port == "" {
 		port = "8080"
 	}
-	log.Printf("Server starting on port %s...", port)
-	log.Fatal(http.ListenAndServe(":"+port, router))
+	slog.Info("server starting", "port", port)
+	if err := http.ListenAndServe(":"+port, router); err != nil {
+		slog.Error("server stopped", "error", err)
+		os.Exit(1)
+	}
 }

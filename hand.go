@@ -19,6 +19,10 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
 
+func handleHealth(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
 func handleCreateTask(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var task Task
@@ -36,7 +40,7 @@ func handleCreateTask(db *sql.DB) http.HandlerFunc {
 		if task.Status == "" {
 			task.Status = "pending"
 		}
-		createdTask, err := CreateTask(db, task)
+		createdTask, err := CreateTask(r.Context(), db, task)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -58,12 +62,17 @@ func handleGetTasks(db *sql.DB) http.HandlerFunc {
 			"limit":    query.Get("limit"),
 			"offset":   query.Get("offset"),
 		}
-		tasks, err := GetTasks(db, filters)
+		tasks, total, err := GetTasks(r.Context(), db, filters)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		writeJSON(w, http.StatusOK, tasks)
+		writeJSON(w, http.StatusOK, TasksResponse{
+			Tasks:  tasks,
+			Total:  total,
+			Limit:  resolveLimit(filters["limit"]),
+			Offset: resolveOffset(filters["offset"]),
+		})
 	}
 }
 
@@ -75,7 +84,7 @@ func handleGetTask(db *sql.DB) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "Invalid task ID")
 			return
 		}
-		task, err := GetTask(db, id)
+		task, err := GetTask(r.Context(), db, id)
 		if err != nil {
 			if err == sql.ErrNoRows {
 				writeError(w, http.StatusNotFound, "Task not found")
@@ -105,7 +114,7 @@ func handleUpdateTask(db *sql.DB) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "Title is required")
 			return
 		}
-		updatedTask, err := UpdateTask(db, id, task)
+		updatedTask, err := UpdateTask(r.Context(), db, id, task)
 		if err != nil {
 			if err == sql.ErrNoRows {
 				writeError(w, http.StatusNotFound, "Task not found")
@@ -126,7 +135,7 @@ func handleDeleteTask(db *sql.DB) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "Invalid task ID")
 			return
 		}
-		err = DeleteTask(db, id)
+		err = DeleteTask(r.Context(), db, id)
 		if err != nil {
 			if err == sql.ErrNoRows {
 				writeError(w, http.StatusNotFound, "Task not found")
@@ -152,7 +161,7 @@ func handleCreateTag(db *sql.DB) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "Name is required")
 			return
 		}
-		tag, err := CreateTag(db, input.Name)
+		tag, err := CreateTag(r.Context(), db, input.Name)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -163,7 +172,7 @@ func handleCreateTag(db *sql.DB) http.HandlerFunc {
 
 func handleGetTags(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		tags, err := GetTags(db)
+		tags, err := GetTags(r.Context(), db)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -174,7 +183,7 @@ func handleGetTags(db *sql.DB) http.HandlerFunc {
 
 func handleGetStats(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		stats, err := GetStats(db)
+		stats, err := GetStats(r.Context(), db)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
